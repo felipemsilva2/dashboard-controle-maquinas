@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Controle de Máquinas — TRE-DF</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1>Controle de Máquinas</h1>
+        <span id="syncDot" class="sync-pill">Local</span>
+      </div>
+      <button id="btnExportCsv" class="btn-outline" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        Exportar
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Resumo -->
+    <section class="summary-card" aria-label="Progresso">
+      <div class="summary-top">
+        <div>
+          <div id="summaryMain" class="summary-title">0 de 42 sessões concluídas</div>
+          <div id="summarySub" class="summary-sub">0 de 75 máquinas</div>
+        </div>
+        <div id="summaryPct" class="summary-pct">0%</div>
+      </div>
+      <div class="progress-track">
+        <div id="summaryBar" class="progress-fill"></div>
+      </div>
+    </section>
+
+    <!-- Navegação e Filtros -->
+    <section class="toolbar">
+      <div class="toolbar-top">
+        <div class="segmented" role="tablist">
+          <button class="seg-btn active" data-tab="sessoes" type="button">Trocar Máquinas (Dell)</button>
+          <button class="seg-btn" data-tab="inventario" type="button">Atualizar Win 11</button>
+        </div>
+
+        <div class="status-pills" role="group" aria-label="Filtrar por status">
+          <button class="pill-btn active" data-status="all" type="button">Todos</button>
+          <button class="pill-btn" data-status="pending" type="button">Pendentes</button>
+          <button class="pill-btn" data-status="done" type="button">Concluídos</button>
+        </div>
+      </div>
+
+      <div id="ruleBanner" class="rule-banner">
+        <strong>Regra de troca:</strong> Trocar máquinas <strong>Dell</strong> (colocar Lenovo apenas se não tiver 3 monitores).
+      </div>
+
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <input id="searchInput" class="search-input" type="search" placeholder="Buscar por setor, andar ou computador..." />
+      </div>
+
+      <div id="floorChips" class="floor-chips" role="group" aria-label="Filtrar por andar"></div>
+    </section>
+
+    <!-- Aba 1: Troca de Máquinas (Dell / Antigas) -->
+    <section id="tabSessoes">
+      <div id="sessoesList" class="list-grid"></div>
+      <div id="sessoesEmpty" class="empty-state hidden">Nenhuma sessão encontrada para este filtro.</div>
+    </section>
+
+    <!-- Aba 2: Atualização Windows 11 (Inventário) -->
+    <section id="tabInventario" class="hidden">
+      <div id="inventarioList" class="list-grid"></div>
+      <div id="inventarioEmpty" class="empty-state hidden">Nenhum computador encontrado para este filtro.</div>
+    </section>
+  </main>
+
+  <!-- Modal Moderno -->
+  <div id="detailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-sheet">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <div id="modalFloor" class="eyebrow"></div>
+          <h2 id="modalTitle" class="modal-title"></h2>
+        </div>
+        <button id="modalClose" class="icon-close" type="button" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <p id="modalSubtitle" class="modal-subtitle"></p>
+
+        <div class="modal-toggles">
+          <button id="modalBtnAction" class="toggle-row" type="button">
+            <span id="modalActionLabel">Concluído</span>
+            <span class="ios-switch" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="modal-field">
+          <label for="modalObs">Observação</label>
+          <textarea id="modalObs" rows="3" placeholder="Ex: tem 3 monitores (não trocou por Lenovo), sala fechada..."></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <span id="modalMeta" class="modal-meta"></span>
+        <button id="modalDoneBtn" class="btn-primary" type="button">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="data-seed.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

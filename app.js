@@ -1,0 +1,576 @@
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "tredf_maquinas_dashboard_v1";
+  const FLOOR_ORDER = [
+    "2 Subsolo",
+    "1 Subsolo",
+    "Térreo",
+    "1 andar",
+    "1 andar anexo",
+    "2 andar",
+    "2 andar anexo",
+    "3 andar",
+    "3 andar anexo",
+    "4 andar",
+    "4 andar anexo",
+    "CAE Portaria",
+    "Sobradinho",
+    "Sem andar definido"
+  ];
+
+  const CHECK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+  const state = {
+    data: null,
+    activeTab: "sessoes",
+    selectedFloor: "all",
+    statusFilter: "all",
+    search: "",
+    modalTarget: null,
+    syncTimer: null,
+    saveDebounce: null
+  };
+
+  const els = {
+    syncDot: document.getElementById("syncDot"),
+    btnExportCsv: document.getElementById("btnExportCsv"),
+    summaryMain: document.getElementById("summaryMain"),
+    summarySub: document.getElementById("summarySub"),
+    summaryPct: document.getElementById("summaryPct"),
+    summaryBar: document.getElementById("summaryBar"),
+    ruleBanner: document.getElementById("ruleBanner"),
+    searchInput: document.getElementById("searchInput"),
+    floorChips: document.getElementById("floorChips"),
+    tabSessoes: document.getElementById("tabSessoes"),
+    tabInventario: document.getElementById("tabInventario"),
+    sessoesList: document.getElementById("sessoesList"),
+    sessoesEmpty: document.getElementById("sessoesEmpty"),
+    inventarioList: document.getElementById("inventarioList"),
+    inventarioEmpty: document.getElementById("inventarioEmpty"),
+    detailModal: document.getElementById("detailModal"),
+    modalFloor: document.getElementById("modalFloor"),
+    modalTitle: document.getElementById("modalTitle"),
+    modalSubtitle: document.getElementById("modalSubtitle"),
+    modalBtnAction: document.getElementById("modalBtnAction"),
+    modalActionLabel: document.getElementById("modalActionLabel"),
+    modalObs: document.getElementById("modalObs"),
+    modalMeta: document.getElementById("modalMeta"),
+    modalClose: document.getElementById("modalClose"),
+    modalDoneBtn: document.getElementById("modalDoneBtn"),
+    toast: document.getElementById("toast")
+  };
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function normalizeFloor(raw) {
+    const val = String(raw || "").trim();
+    if (!val) return "Sem andar definido";
+    const lower = val.toLowerCase();
+    if (lower === "terreo" || lower === "térreo") return "Térreo";
+    if (lower === "1 subsolo") return "1 Subsolo";
+    if (lower === "2 subsolo") return "2 Subsolo";
+    return val;
+  }
+
+  function sortFloors(floors) {
+    return [...floors].sort((a, b) => {
+      const ia = FLOOR_ORDER.indexOf(a);
+      const ib = FLOOR_ORDER.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b, "pt-BR");
+    });
+  }
+
+  function nowFormatted() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => els.toast.classList.remove("show"), 2200);
+  }
+
+  function setOnline(online) {
+    els.syncDot.classList.toggle("online", online);
+    els.syncDot.textContent = online ? "Sincronizado" : "Local";
+  }
+
+  function normalizeDataset(data) {
+    data.computadoresAntigos = (data.computadoresAntigos || []).map((s) => ({
+      ...s,
+      andar: normalizeFloor(s.andar)
+    }));
+    data.inventario = (data.inventario || []).map((i) => ({
+      ...i,
+      andar: normalizeFloor(i.andar)
+    }));
+    return data;
+  }
+
+  async function loadData() {
+    if (location.protocol.startsWith("http")) {
+      try {
+        const res = await fetch("/api/data", { cache: "no-store" });
+        if (res.ok) {
+          state.data = normalizeDataset(await res.json());
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+          setOnline(true);
+          return;
+        }
+      } catch (_) {}
+    }
+
+    setOnline(false);
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        state.data = normalizeDataset(JSON.parse(saved));
+        return;
+      } catch (_) {}
+    }
+
+    if (window.SEED_DATA) {
+      state.data = normalizeDataset(structuredClone(window.SEED_DATA));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+    }
+  }
+
+  async function saveData(immediate = true) {
+    if (!state.data) return;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+    if (!location.protocol.startsWith("http")) return;
+
+    const doPost = async () => {
+      try {
+        const res = await fetch("/api/data", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state.data)
+        });
+        setOnline(res.ok);
+      } catch (_) {
+        setOnline(false);
+      }
+    };
+
+    if (immediate) {
+      await doPost();
+    } else {
+      clearTimeout(state.saveDebounce);
+      state.saveDebounce = setTimeout(doPost, 400);
+    }
+  }
+
+  function startPolling() {
+    if (!location.protocol.startsWith("http")) return;
+    clearInterval(state.syncTimer);
+    state.syncTimer = setInterval(async () => {
+      if (state.modalTarget) return;
+      try {
+        const res = await fetch("/api/data", { cache: "no-store" });
+        if (res.ok) {
+          state.data = normalizeDataset(await res.json());
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+          setOnline(true);
+          renderAll();
+        }
+      } catch (_) {
+        setOnline(false);
+      }
+    }, 5000);
+  }
+
+  function isTrocaDone(s) {
+    return Boolean(s.sessaoConcluida) || (s.trocasConcluidas || 0) >= (s.total || 0);
+  }
+
+  function isWin11Done(item) {
+    return Boolean(item.atualizacaoFeita);
+  }
+
+  function countDell(s) {
+    return (s.dell7010 || 0) + (s.dell7040 || 0) + (s.dell7050 || 0);
+  }
+
+  function formatModelsText(s) {
+    return [
+      s.dell7010 ? `${s.dell7010}× DELL 7010` : "",
+      s.dell7040 ? `${s.dell7040}× DELL 7040` : "",
+      s.dell7050 ? `${s.dell7050}× DELL 7050` : "",
+      s.hp ? `${s.hp}× HP` : ""
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+
+  function renderModelPills(s) {
+    const pills = [];
+    if (s.dell7010) pills.push(`<span class="model-pill dell">${s.dell7010}× DELL 7010 · Trocar</span>`);
+    if (s.dell7040) pills.push(`<span class="model-pill dell">${s.dell7040}× DELL 7040 · Trocar</span>`);
+    if (s.dell7050) pills.push(`<span class="model-pill dell">${s.dell7050}× DELL 7050 · Trocar</span>`);
+    if (s.hp) pills.push(`<span class="model-pill">${s.hp}× HP</span>`);
+    return pills.join("");
+  }
+
+  function renderSummary() {
+    if (state.activeTab === "sessoes") {
+      const list = state.data.computadoresAntigos;
+      const done = list.filter(isTrocaDone).length;
+      const totalDell = list.reduce((a, s) => a + countDell(s), 0);
+      const doneDell = list.reduce((a, s) => a + (isTrocaDone(s) ? countDell(s) : 0), 0);
+      const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+
+      els.summaryMain.textContent = `${done} de ${list.length} sessões com troca concluída`;
+      els.summarySub.textContent = `${doneDell} de ${totalDell} máquinas Dell trocadas`;
+      els.summaryPct.textContent = `${pct}%`;
+      els.summaryBar.style.width = `${pct}%`;
+    } else {
+      const list = state.data.inventario;
+      const done = list.filter(isWin11Done).length;
+      const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+
+      els.summaryMain.textContent = `${done} de ${list.length} atualizados para Windows 11`;
+      els.summarySub.textContent = `${list.length - done} máquinas pendentes de atualização`;
+      els.summaryPct.textContent = `${pct}%`;
+      els.summaryBar.style.width = `${pct}%`;
+    }
+  }
+
+  function renderFloorChips() {
+    const source =
+      state.activeTab === "sessoes" ? state.data.computadoresAntigos : state.data.inventario;
+    const floors = sortFloors(new Set(source.map((x) => x.andar)));
+
+    els.floorChips.innerHTML = [
+      `<button class="floor-chip ${state.selectedFloor === "all" ? "active" : ""}" data-floor="all" type="button">Todos os andares</button>`,
+      ...floors.map(
+        (f) =>
+          `<button class="floor-chip ${state.selectedFloor === f ? "active" : ""}" data-floor="${escapeHtml(f)}" type="button">${escapeHtml(f)}</button>`
+      )
+    ].join("");
+  }
+
+  function renderSessoes() {
+    const q = state.search.trim().toLowerCase();
+    const list = state.data.computadoresAntigos.filter((s) => {
+      if (state.selectedFloor !== "all" && s.andar !== state.selectedFloor) return false;
+      const done = isTrocaDone(s);
+      if (state.statusFilter === "done" && !done) return false;
+      if (state.statusFilter === "pending" && done) return false;
+      if (q) {
+        const hay = `${s.andar} ${s.setor} ${formatModelsText(s)} ${s.observacao || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    els.sessoesEmpty.classList.toggle("hidden", list.length > 0);
+    els.sessoesList.innerHTML = list
+      .map((s) => {
+        const done = isTrocaDone(s);
+        const dellCount = countDell(s);
+
+        return `
+          <article class="item-card ${done ? "done" : ""}">
+            <div class="card-head">
+              <div>
+                <div class="eyebrow">${escapeHtml(s.andar)}</div>
+                <h2 class="card-title">${escapeHtml(s.setor)}</h2>
+              </div>
+              ${done ? `<span class="status-dot">${CHECK_ICON} Trocado</span>` : ""}
+            </div>
+
+            <div class="model-pills">${renderModelPills(s)}</div>
+
+            <div class="check-actions">
+              <button class="check-btn ${done ? "checked" : ""}" data-sess-toggle="${s.id}" type="button">
+                ${CHECK_ICON} ${done ? "Troca concluída" : `Marcar troca (${dellCount || s.total} máq.)`}
+              </button>
+            </div>
+
+            <div class="card-footer">
+              <span class="obs-preview">${s.observacao ? escapeHtml(s.observacao) : ""}</span>
+              <button class="details-link" data-open-modal="sessoes" data-id="${s.id}" type="button">Detalhes</button>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  function renderInventario() {
+    const q = state.search.trim().toLowerCase();
+    const list = state.data.inventario.filter((item) => {
+      if (state.selectedFloor !== "all" && item.andar !== state.selectedFloor) return false;
+      const done = isWin11Done(item);
+      if (state.statusFilter === "done" && !done) return false;
+      if (state.statusFilter === "pending" && done) return false;
+      if (q) {
+        const hay = `${item.andar} ${item.computador} ${item.tipo} ${item.observacao || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    els.inventarioEmpty.classList.toggle("hidden", list.length > 0);
+    els.inventarioList.innerHTML = list
+      .map((item) => {
+        const done = isWin11Done(item);
+
+        return `
+          <article class="item-card ${done ? "done" : ""}">
+            <div class="card-head">
+              <div>
+                <div class="eyebrow">${escapeHtml(item.andar)}</div>
+                <h2 class="card-title">${escapeHtml(item.computador)}</h2>
+              </div>
+              ${done ? `<span class="status-dot">${CHECK_ICON} Win 11</span>` : ""}
+            </div>
+
+            <div class="card-info">${escapeHtml(item.tipo)} · Windows 10 · ${item.diasSemAtualizar}d sem atualizar</div>
+
+            <div class="check-actions">
+              <button class="check-btn ${done ? "checked" : ""}" data-inv-toggle="${item.id}" type="button">
+                ${CHECK_ICON} ${done ? "Atualizado p/ Win 11" : "Marcar Windows 11"}
+              </button>
+            </div>
+
+            <div class="card-footer">
+              <span class="obs-preview">${item.observacao ? escapeHtml(item.observacao) : ""}</span>
+              <button class="details-link" data-open-modal="inventario" data-id="${item.id}" type="button">Detalhes</button>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  function renderModal() {
+    if (!state.modalTarget) {
+      els.detailModal.classList.add("hidden");
+      return;
+    }
+
+    const { type, id } = state.modalTarget;
+    if (type === "sessoes") {
+      const s = state.data.computadoresAntigos.find((x) => x.id === id);
+      if (!s) return closeModal();
+
+      const done = isTrocaDone(s);
+      els.modalFloor.textContent = s.andar;
+      els.modalTitle.textContent = s.setor;
+      els.modalSubtitle.textContent = `${formatModelsText(s)} · Trocar Dell por Lenovo se não tiver 3 monitores`;
+      els.modalActionLabel.textContent = "Troca de máquinas concluída";
+      els.modalBtnAction.classList.toggle("active", done);
+      els.modalObs.value = s.observacao || "";
+      els.modalMeta.textContent = s.atualizadoEm ? `Atualizado em ${s.atualizadoEm}` : "Pendente";
+    } else {
+      const item = state.data.inventario.find((x) => x.id === id);
+      if (!item) return closeModal();
+
+      const done = isWin11Done(item);
+      els.modalFloor.textContent = item.andar;
+      els.modalTitle.textContent = item.computador;
+      els.modalSubtitle.textContent = `${item.tipo} · Último inventário: ${item.ultimoInventario} (${item.diasSemAtualizar}d)`;
+      els.modalActionLabel.textContent = "Atualizado para Windows 11";
+      els.modalBtnAction.classList.toggle("active", done);
+      els.modalObs.value = item.observacao || "";
+      els.modalMeta.textContent = item.atualizadoEm ? `Atualizado em ${item.atualizadoEm}` : "Pendente";
+    }
+
+    els.detailModal.classList.remove("hidden");
+  }
+
+  function openModal(type, id) {
+    state.modalTarget = { type, id };
+    renderModal();
+  }
+
+  function closeModal() {
+    state.modalTarget = null;
+    els.detailModal.classList.add("hidden");
+  }
+
+  function renderAll() {
+    if (!state.data) return;
+    els.ruleBanner.classList.toggle("hidden", state.activeTab !== "sessoes");
+    renderSummary();
+    renderFloorChips();
+    renderSessoes();
+    renderInventario();
+    if (state.modalTarget) renderModal();
+  }
+
+  function toggleSessao(id) {
+    const s = state.data.computadoresAntigos.find((x) => x.id === id);
+    if (!s) return;
+    const next = !isTrocaDone(s);
+    s.sessaoConcluida = next;
+    s.trocasConcluidas = next ? s.total : 0;
+    s.atualizadoEm = nowFormatted();
+    renderAll();
+    saveData(true);
+  }
+
+  function toggleInventario(id) {
+    const item = state.data.inventario.find((x) => x.id === id);
+    if (!item) return;
+    item.atualizacaoFeita = !isWin11Done(item);
+    item.atualizadoEm = nowFormatted();
+    renderAll();
+    saveData(true);
+  }
+
+  function exportCsv() {
+    const sep = ";";
+    const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [
+      ["FRENTE", "ANDAR", "SETOR_OU_PC", "DETALHES", "CONCLUIDO", "OBSERVACAO", "DATA"].join(sep)
+    ];
+
+    for (const s of state.data.computadoresAntigos) {
+      lines.push([
+        q("TROCA_MAQUINAS_DELL"),
+        q(s.andar),
+        q(s.setor),
+        q(formatModelsText(s)),
+        q(isTrocaDone(s) ? "SIM" : "NAO"),
+        q(s.observacao),
+        q(s.atualizadoEm)
+      ].join(sep));
+    }
+
+    for (const i of state.data.inventario) {
+      lines.push([
+        q("ATUALIZACAO_WIN11"),
+        q(i.andar),
+        q(i.computador),
+        q(i.tipo),
+        q(isWin11Done(i) ? "SIM" : "NAO"),
+        q(i.observacao),
+        q(i.atualizadoEm)
+      ].join(sep));
+    }
+
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tredf-controle-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Planilha exportada");
+  }
+
+  function bindEvents() {
+    document.querySelectorAll(".seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeTab = btn.dataset.tab;
+        document.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        els.tabSessoes.classList.toggle("hidden", state.activeTab !== "sessoes");
+        els.tabInventario.classList.toggle("hidden", state.activeTab !== "inventario");
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll(".pill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.statusFilter = btn.dataset.status;
+        document.querySelectorAll(".pill-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        renderSessoes();
+        renderInventario();
+      });
+    });
+
+    els.searchInput.addEventListener("input", () => {
+      state.search = els.searchInput.value;
+      renderSessoes();
+      renderInventario();
+    });
+
+    els.floorChips.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-floor]");
+      if (!btn) return;
+      state.selectedFloor = btn.dataset.floor;
+      renderAll();
+    });
+
+    document.addEventListener("click", (e) => {
+      const sessBtn = e.target.closest("[data-sess-toggle]");
+      if (sessBtn) {
+        toggleSessao(sessBtn.dataset.sessToggle);
+        return;
+      }
+
+      const invBtn = e.target.closest("[data-inv-toggle]");
+      if (invBtn) {
+        toggleInventario(invBtn.dataset.invToggle);
+        return;
+      }
+
+      const modalBtn = e.target.closest("[data-open-modal]");
+      if (modalBtn) {
+        openModal(modalBtn.dataset.openModal, modalBtn.dataset.id);
+      }
+    });
+
+    els.modalBtnAction.addEventListener("click", () => {
+      if (!state.modalTarget) return;
+      if (state.modalTarget.type === "sessoes") toggleSessao(state.modalTarget.id);
+      else toggleInventario(state.modalTarget.id);
+    });
+
+    els.modalObs.addEventListener("input", () => {
+      if (!state.modalTarget) return;
+      const { type, id } = state.modalTarget;
+      if (type === "sessoes") {
+        const s = state.data.computadoresAntigos.find((x) => x.id === id);
+        if (!s) return;
+        s.observacao = els.modalObs.value;
+        s.atualizadoEm = nowFormatted();
+      } else {
+        const item = state.data.inventario.find((x) => x.id === id);
+        if (!item) return;
+        item.observacao = els.modalObs.value;
+        item.atualizadoEm = nowFormatted();
+      }
+      renderSessoes();
+      renderInventario();
+      saveData(false);
+    });
+
+    els.modalClose.addEventListener("click", closeModal);
+    els.modalDoneBtn.addEventListener("click", closeModal);
+    els.detailModal.addEventListener("click", (e) => {
+      if (e.target === els.detailModal) closeModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && state.modalTarget) closeModal();
+    });
+
+    els.btnExportCsv.addEventListener("click", exportCsv);
+  }
+
+  async function init() {
+    bindEvents();
+    await loadData();
+    renderAll();
+    startPolling();
+  }
+
+  init();
+})();
