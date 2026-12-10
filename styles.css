@@ -9,6 +9,8 @@
   --accent: #18181b;
   --success: #16a34a;
   --success-bg: #f0fdf4;
+  --warning: #d97706;
+  --warning-bg: #fffbeb;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.03);
   --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.18);
@@ -431,6 +433,11 @@ textarea {
   border-color: rgba(22, 163, 74, 0.35);
 }
 
+.item-card.scheduled {
+  background: var(--warning-bg);
+  border-color: rgba(217, 119, 6, 0.38);
+}
+
 .item-card:hover {
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
 }
@@ -538,6 +545,11 @@ textarea {
   background: var(--success-bg);
   color: var(--success);
   white-space: nowrap;
+}
+
+.status-dot.warn {
+  background: #fef3c7;
+  color: #b45309;
 }
 
 .status-dot svg {
@@ -794,6 +806,22 @@ textarea {
   color: var(--text);
 }
 
+.field-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.clear-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--warning);
+  cursor: pointer;
+}
+
 .modal-field textarea,
 .modal-field .modal-input {
   width: 100%;
@@ -996,7 +1024,23 @@ textarea {
 
   .search-input,
   .analyst-input,
-  .modal-field textarea,
+  .field-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.clear-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--warning);
+  cursor: pointer;
+}
+
+.modal-field textarea,
   .modal-field .modal-input {
     font-size: 16px;
   }

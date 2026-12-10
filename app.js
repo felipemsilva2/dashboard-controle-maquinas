@@ -20,6 +20,7 @@
   ];
 
   const CHECK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+  const CLOCK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>`;
   const USER_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
 
   const state = {
@@ -60,6 +61,8 @@
     modalBtnAction: document.getElementById("modalBtnAction"),
     modalActionLabel: document.getElementById("modalActionLabel"),
     modalAnalista: document.getElementById("modalAnalista"),
+    modalAgendamento: document.getElementById("modalAgendamento"),
+    modalClearSchedule: document.getElementById("modalClearSchedule"),
     modalObs: document.getElementById("modalObs"),
     modalMeta: document.getElementById("modalMeta"),
     modalClose: document.getElementById("modalClose"),
@@ -227,6 +230,19 @@
     return Boolean(item.atualizacaoFeita);
   }
 
+  function hasPendingNoteOrSchedule(item, done) {
+    if (done) return false;
+    return Boolean(item.agendadoPara) || Boolean((item.observacao || "").trim());
+  }
+
+  function formatSchedule(val) {
+    if (!val) return "";
+    const [datePart, timePart] = String(val).split("T");
+    if (!datePart) return val;
+    const [, m, d] = datePart.split("-");
+    return timePart ? `${d}/${m} ${timePart.slice(0, 5)}` : `${d}/${m}`;
+  }
+
   function countDell(s) {
     return (s.dell7010 || 0) + (s.dell7040 || 0) + (s.dell7050 || 0);
   }
@@ -307,16 +323,23 @@
     els.sessoesList.innerHTML = list
       .map((s) => {
         const done = isTrocaDone(s);
+        const scheduled = hasPendingNoteOrSchedule(s, done);
         const dellCount = countDell(s);
+        const cardClass = done ? "done" : scheduled ? "scheduled" : "";
+        const badge = done
+          ? `<span class="status-dot">${CHECK_ICON} Trocado</span>`
+          : scheduled
+          ? `<span class="status-dot warn">${CLOCK_ICON} ${s.agendadoPara ? escapeHtml(formatSchedule(s.agendadoPara)) : "Agendado"}</span>`
+          : "";
 
         return `
-          <article class="item-card ${done ? "done" : ""}">
+          <article class="item-card ${cardClass}">
             <div class="card-head">
               <div>
                 <div class="eyebrow">${escapeHtml(s.andar)}</div>
                 <h2 class="card-title">${escapeHtml(s.setor)}</h2>
               </div>
-              ${done ? `<span class="status-dot">${CHECK_ICON} Trocado</span>` : ""}
+              ${badge}
             </div>
 
             <div class="model-pills">${renderModelPills(s)}</div>
@@ -357,7 +380,7 @@
       if (state.statusFilter === "done" && !done) return false;
       if (state.statusFilter === "pending" && done) return false;
       if (q) {
-        const hay = `${item.andar} ${item.computador} ${item.tipo} ${item.observacao || ""}`.toLowerCase();
+        const hay = `${item.andar} ${item.computador} ${item.tipo} ${item.responsavel || ""} ${item.observacao || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -367,18 +390,37 @@
     els.inventarioList.innerHTML = list
       .map((item) => {
         const done = isWin11Done(item);
+        const scheduled = hasPendingNoteOrSchedule(item, done);
+        const cardClass = done ? "done" : scheduled ? "scheduled" : "";
+        const badge = done
+          ? `<span class="status-dot">${CHECK_ICON} Win 11</span>`
+          : scheduled
+          ? `<span class="status-dot warn">${CLOCK_ICON} ${item.agendadoPara ? escapeHtml(formatSchedule(item.agendadoPara)) : "Agendado"}</span>`
+          : "";
 
         return `
-          <article class="item-card ${done ? "done" : ""}">
+          <article class="item-card ${cardClass}">
             <div class="card-head">
               <div>
                 <div class="eyebrow">${escapeHtml(item.andar)}</div>
                 <h2 class="card-title">${escapeHtml(item.computador)}</h2>
               </div>
-              ${done ? `<span class="status-dot">${CHECK_ICON} Win 11</span>` : ""}
+              ${badge}
             </div>
 
             <div class="card-info">${escapeHtml(item.tipo)} · Windows 10 · ${item.diasSemAtualizar}d sem atualizar</div>
+
+            <div class="analyst-field">
+              ${USER_ICON}
+              <input
+                class="analyst-input"
+                type="text"
+                placeholder="Analista responsável..."
+                value="${escapeHtml(item.responsavel || "")}"
+                data-inv-analyst="${item.id}"
+                aria-label="Analista responsável por ${escapeHtml(item.computador)}"
+              />
+            </div>
 
             <div class="check-actions">
               <button class="check-btn ${done ? "checked" : ""}" data-inv-toggle="${item.id}" type="button">
@@ -414,6 +456,8 @@
       els.modalActionLabel.textContent = "Troca de máquinas concluída";
       els.modalBtnAction.classList.toggle("active", done);
       els.modalAnalista.value = s.responsavel || "";
+      els.modalAgendamento.value = s.agendadoPara || "";
+      els.modalClearSchedule.classList.toggle("hidden", !s.agendadoPara);
       els.modalObs.value = s.observacao || "";
       els.modalMeta.textContent = s.atualizadoEm ? `Atualizado em ${s.atualizadoEm}` : "Pendente";
     } else {
@@ -427,6 +471,8 @@
       els.modalActionLabel.textContent = "Atualizado para Windows 11";
       els.modalBtnAction.classList.toggle("active", done);
       els.modalAnalista.value = item.responsavel || "";
+      els.modalAgendamento.value = item.agendadoPara || "";
+      els.modalClearSchedule.classList.toggle("hidden", !item.agendadoPara);
       els.modalObs.value = item.observacao || "";
       els.modalMeta.textContent = item.atualizadoEm ? `Atualizado em ${item.atualizadoEm}` : "Pendente";
     }
@@ -527,7 +573,7 @@
     const sep = ";";
     const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = [
-      ["FRENTE", "ANDAR", "SETOR_OU_PC", "DETALHES", "CONCLUIDO", "ANALISTA", "OBSERVACAO", "DATA"].join(sep)
+      ["FRENTE", "ANDAR", "SETOR_OU_PC", "DETALHES", "CONCLUIDO", "ANALISTA", "AGENDAMENTO", "OBSERVACAO", "DATA"].join(sep)
     ];
 
     for (const s of state.data.computadoresAntigos) {
@@ -538,6 +584,7 @@
         q(formatModelsText(s)),
         q(isTrocaDone(s) ? "SIM" : "NAO"),
         q(s.responsavel),
+        q(formatSchedule(s.agendadoPara)),
         q(s.observacao),
         q(s.atualizadoEm)
       ].join(sep));
@@ -551,6 +598,7 @@
         q(i.tipo),
         q(isWin11Done(i) ? "SIM" : "NAO"),
         q(i.responsavel),
+        q(formatSchedule(i.agendadoPara)),
         q(i.observacao),
         q(i.atualizadoEm)
       ].join(sep));
@@ -625,10 +673,10 @@
     });
 
     document.addEventListener("focusin", (e) => {
-      if (e.target.matches("[data-sess-analyst]")) state.isEditingText = true;
+      if (e.target.matches("[data-sess-analyst], [data-inv-analyst]")) state.isEditingText = true;
     });
     document.addEventListener("focusout", (e) => {
-      if (e.target.matches("[data-sess-analyst]")) state.isEditingText = false;
+      if (e.target.matches("[data-sess-analyst], [data-inv-analyst]")) state.isEditingText = false;
     });
     document.addEventListener("input", (e) => {
       const target = e.target;
@@ -641,7 +689,43 @@
           responsavel: s.responsavel,
           atualizadoEm: s.atualizadoEm
         }, false);
+      } else if (target.matches("[data-inv-analyst]")) {
+        const item = state.data.inventario.find((x) => x.id === target.dataset.invAnalyst);
+        if (!item) return;
+        item.responsavel = target.value;
+        item.atualizadoEm = nowFormatted();
+        savePatch("inventario", item.id, {
+          responsavel: item.responsavel,
+          atualizadoEm: item.atualizadoEm
+        }, false);
       }
+    });
+
+    const updateSchedule = (val) => {
+      if (!state.modalTarget) return;
+      const { type, id } = state.modalTarget;
+      if (type === "sessoes") {
+        const s = state.data.computadoresAntigos.find((x) => x.id === id);
+        if (!s) return;
+        s.agendadoPara = val;
+        s.atualizadoEm = nowFormatted();
+        savePatch("sessoes", s.id, { agendadoPara: s.agendadoPara, atualizadoEm: s.atualizadoEm }, true);
+      } else {
+        const item = state.data.inventario.find((x) => x.id === id);
+        if (!item) return;
+        item.agendadoPara = val;
+        item.atualizadoEm = nowFormatted();
+        savePatch("inventario", item.id, { agendadoPara: item.agendadoPara, atualizadoEm: item.atualizadoEm }, true);
+      }
+      els.modalClearSchedule.classList.toggle("hidden", !val);
+      renderSessoes();
+      renderInventario();
+    };
+
+    els.modalAgendamento.addEventListener("change", () => updateSchedule(els.modalAgendamento.value));
+    els.modalClearSchedule.addEventListener("click", () => {
+      els.modalAgendamento.value = "";
+      updateSchedule("");
     });
 
     els.modalAnalista.addEventListener("input", () => {

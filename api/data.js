@@ -77,6 +77,7 @@ module.exports = async function handler(req, res) {
           trocaFeita: false,
           atualizacaoFeita: Boolean(item.atualizacaoFeita),
           observacao: String(item.observacao || ""),
+          agendadoPara: String(item.agendadoPara || ""),
           atualizadoEm: String(item.atualizadoEm || ""),
           responsavel: String(item.responsavel || "")
         };
@@ -109,6 +110,7 @@ module.exports = async function handler(req, res) {
         "atualizacaoFeita",
         "responsavel",
         "observacao",
+        "agendadoPara",
         "atualizadoEm"
       ];
       for (const key of allowed) {
