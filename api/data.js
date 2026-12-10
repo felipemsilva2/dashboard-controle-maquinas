@@ -61,7 +61,30 @@ module.exports = async function handler(req, res) {
 
     if (req.method === "PATCH") {
       const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
-      const { type, id, patch } = body || {};
+      const { action, type, id, patch, item } = body || {};
+
+      if (action === "add" && type === "inventario" && item && item.computador) {
+        const data = await getOrInitData(cfg);
+        const newItem = {
+          id: String(item.id || `inv-${Date.now()}`),
+          andar: String(item.andar || "Sem andar definido").trim(),
+          computador: String(item.computador).trim(),
+          setorInferido: String(item.computador).trim().split(/[-_]/)[0].toUpperCase(),
+          tipo: String(item.tipo || "Desktop").trim(),
+          so: "Microsoft Windows 10 Professional Edition, 64-bit",
+          ultimoInventario: String(item.atualizadoEm || ""),
+          diasSemAtualizar: 0,
+          trocaFeita: false,
+          atualizacaoFeita: Boolean(item.atualizacaoFeita),
+          observacao: String(item.observacao || ""),
+          atualizadoEm: String(item.atualizadoEm || ""),
+          responsavel: String(item.responsavel || "")
+        };
+        data.inventario.unshift(newItem);
+        await redisCommand(cfg, ["SET", REDIS_KEY, JSON.stringify(data)]);
+        return res.status(200).json({ ok: true, item: newItem });
+      }
+
       if (!type || !id || !patch || typeof patch !== "object") {
         return res.status(400).json({ error: "Payload inválido" });
       }

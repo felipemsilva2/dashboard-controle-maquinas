@@ -97,14 +97,21 @@ try {
         $bodyText = [System.Text.Encoding]::UTF8.GetString($bodyBytes)
         $reqObj = $bodyText | ConvertFrom-Json
         $current = [System.IO.File]::ReadAllText($DataFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-        $list = if ($reqObj.type -eq "sessoes") { $current.computadoresAntigos } else { $current.inventario }
-        $target = $list | Where-Object { $_.id -eq $reqObj.id } | Select-Object -First 1
-        if ($target) {
-          foreach ($prop in $reqObj.patch.PSObject.Properties) {
-            $target.$($prop.Name) = $prop.Value
-          }
+        if ($reqObj.action -eq "add" -and $reqObj.type -eq "inventario" -and $reqObj.item) {
+          $newItem = $reqObj.item
+          $current.inventario = @($newItem) + @($current.inventario)
           $updatedJson = $current | ConvertTo-Json -Depth 6
           [System.IO.File]::WriteAllText($DataFile, $updatedJson, (New-Object System.Text.UTF8Encoding $false))
+        } else {
+          $list = if ($reqObj.type -eq "sessoes") { $current.computadoresAntigos } else { $current.inventario }
+          $target = $list | Where-Object { $_.id -eq $reqObj.id } | Select-Object -First 1
+          if ($target) {
+            foreach ($prop in $reqObj.patch.PSObject.Properties) {
+              $target.$($prop.Name) = $prop.Value
+            }
+            $updatedJson = $current | ConvertTo-Json -Depth 6
+            [System.IO.File]::WriteAllText($DataFile, $updatedJson, (New-Object System.Text.UTF8Encoding $false))
+          }
         }
         $okBytes = [System.Text.Encoding]::UTF8.GetBytes('{"ok":true}')
         Send-Response $stream 200 "OK" "application/json; charset=utf-8" $okBytes

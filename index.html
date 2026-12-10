@@ -59,12 +59,20 @@
         <strong>Regra de troca:</strong> Trocar máquinas <strong>Dell</strong> (colocar Lenovo apenas se não tiver 3 monitores).
       </div>
 
-      <div class="search-wrap">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
-        <input id="searchInput" class="search-input" type="search" placeholder="Buscar por setor, andar ou computador..." />
+      <div class="search-row">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input id="searchInput" class="search-input" type="search" placeholder="Buscar por setor, andar ou computador..." />
+        </div>
+        <button id="btnAddMachine" class="btn-add hidden" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          Nova máquina
+        </button>
       </div>
 
       <div id="floorChips" class="floor-chips" role="group" aria-label="Filtrar por andar"></div>
@@ -125,6 +133,65 @@
         <button id="modalDoneBtn" class="btn-primary" type="button">Fechar</button>
       </div>
     </div>
+  </div>
+
+  <!-- Modal Nova Máquina (Atualizar Win 11) -->
+  <div id="addModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
+    <form id="addMachineForm" class="modal-sheet">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <div class="eyebrow">Atualizar Win 11</div>
+          <h2 id="addModalTitle" class="modal-title">Adicionar máquina</h2>
+        </div>
+        <button id="addModalClose" class="icon-close" type="button" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-field">
+          <label for="addCompName">Nome do computador</label>
+          <input id="addCompName" class="modal-input" type="text" placeholder="Ex: SEDAS-010" required maxlength="60" />
+        </div>
+
+        <div class="modal-grid-2">
+          <div class="modal-field">
+            <label for="addAndar">Andar</label>
+            <input id="addAndar" class="modal-input" type="text" list="andaresDatalist" placeholder="Ex: 1 andar" required maxlength="40" />
+            <datalist id="andaresDatalist"></datalist>
+          </div>
+
+          <div class="modal-field">
+            <label for="addTipo">Tipo</label>
+            <select id="addTipo" class="modal-input">
+              <option value="Desktop">Desktop</option>
+              <option value="Notebook">Notebook</option>
+              <option value="Desktop virtual">Desktop virtual</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-toggles">
+          <button id="addBtnWin11" class="toggle-row" type="button">
+            <span>Já atualizado para Windows 11</span>
+            <span class="ios-switch" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="modal-field">
+          <label for="addObs">Observação (opcional)</label>
+          <input id="addObs" class="modal-input" type="text" placeholder="Ex: máquina nova instalada no setor..." maxlength="150" />
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="addCancelBtn" class="btn-outline" type="button">Cancelar</button>
+        <button class="btn-primary" type="submit">Adicionar</button>
+      </div>
+    </form>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

@@ -29,6 +29,8 @@
     statusFilter: "all",
     search: "",
     modalTarget: null,
+    addModalOpen: false,
+    addWin11: false,
     isEditingText: false,
     syncTimer: null,
     saveDebounce: null
@@ -43,6 +45,7 @@
     summaryBar: document.getElementById("summaryBar"),
     ruleBanner: document.getElementById("ruleBanner"),
     searchInput: document.getElementById("searchInput"),
+    btnAddMachine: document.getElementById("btnAddMachine"),
     floorChips: document.getElementById("floorChips"),
     tabSessoes: document.getElementById("tabSessoes"),
     tabInventario: document.getElementById("tabInventario"),
@@ -61,6 +64,16 @@
     modalMeta: document.getElementById("modalMeta"),
     modalClose: document.getElementById("modalClose"),
     modalDoneBtn: document.getElementById("modalDoneBtn"),
+    addModal: document.getElementById("addModal"),
+    addMachineForm: document.getElementById("addMachineForm"),
+    addModalClose: document.getElementById("addModalClose"),
+    addCancelBtn: document.getElementById("addCancelBtn"),
+    addCompName: document.getElementById("addCompName"),
+    addAndar: document.getElementById("addAndar"),
+    addTipo: document.getElementById("addTipo"),
+    addBtnWin11: document.getElementById("addBtnWin11"),
+    addObs: document.getElementById("addObs"),
+    andaresDatalist: document.getElementById("andaresDatalist"),
     toast: document.getElementById("toast")
   };
 
@@ -191,7 +204,7 @@
     if (!location.protocol.startsWith("http")) return;
     clearInterval(state.syncTimer);
     state.syncTimer = setInterval(async () => {
-      if (state.modalTarget || state.isEditingText) return;
+      if (state.modalTarget || state.addModalOpen || state.isEditingText) return;
       try {
         const res = await fetch("/api/data", { cache: "no-store" });
         if (res.ok) {
@@ -434,11 +447,53 @@
   function renderAll() {
     if (!state.data) return;
     els.ruleBanner.classList.toggle("hidden", state.activeTab !== "sessoes");
+    els.btnAddMachine.classList.toggle("hidden", state.activeTab !== "inventario");
     renderSummary();
     renderFloorChips();
     renderSessoes();
     renderInventario();
     if (state.modalTarget) renderModal();
+  }
+
+  function openAddModal() {
+    state.addModalOpen = true;
+    state.addWin11 = false;
+    els.addCompName.value = "";
+    els.addAndar.value = state.selectedFloor !== "all" ? state.selectedFloor : "";
+    els.addTipo.value = "Desktop";
+    els.addObs.value = "";
+    els.addBtnWin11.classList.remove("active");
+
+    const floors = sortFloors(new Set(state.data.inventario.map((x) => x.andar)));
+    els.andaresDatalist.innerHTML = floors.map((f) => `<option value="${escapeHtml(f)}"></option>`).join("");
+
+    els.addModal.classList.remove("hidden");
+    setTimeout(() => els.addCompName.focus(), 50);
+  }
+
+  function closeAddModal() {
+    state.addModalOpen = false;
+    els.addModal.classList.add("hidden");
+  }
+
+  async function addMachine(newItem) {
+    state.data.inventario.unshift(newItem);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+    renderAll();
+
+    if (location.protocol.startsWith("http")) {
+      try {
+        const res = await fetch("/api/data", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "add", type: "inventario", item: newItem })
+        });
+        setOnline(res.ok);
+      } catch (_) {
+        setOnline(false);
+      }
+    }
+    showToast("Máquina adicionada");
   }
 
   function toggleSessao(id) {
@@ -639,6 +694,41 @@
     });
 
     els.btnExportCsv.addEventListener("click", exportCsv);
+
+    els.btnAddMachine.addEventListener("click", openAddModal);
+    els.addModalClose.addEventListener("click", closeAddModal);
+    els.addCancelBtn.addEventListener("click", closeAddModal);
+    els.addModal.addEventListener("click", (e) => {
+      if (e.target === els.addModal) closeAddModal();
+    });
+    els.addBtnWin11.addEventListener("click", () => {
+      state.addWin11 = !state.addWin11;
+      els.addBtnWin11.classList.toggle("active", state.addWin11);
+    });
+    els.addMachineForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const comp = els.addCompName.value.trim();
+      const andar = normalizeFloor(els.addAndar.value);
+      if (!comp) return;
+      const now = nowFormatted();
+      const item = {
+        id: `inv-${Date.now()}`,
+        andar,
+        computador: comp,
+        setorInferido: comp.split(/[-_]/)[0].toUpperCase(),
+        tipo: els.addTipo.value,
+        so: "Microsoft Windows 10 Professional Edition, 64-bit",
+        ultimoInventario: now,
+        diasSemAtualizar: 0,
+        trocaFeita: false,
+        atualizacaoFeita: state.addWin11,
+        observacao: els.addObs.value.trim(),
+        atualizadoEm: state.addWin11 ? now : "",
+        responsavel: ""
+      };
+      closeAddModal();
+      await addMachine(item);
+    });
   }
 
   async function init() {
