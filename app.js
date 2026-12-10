@@ -107,9 +107,9 @@
     showToast._t = setTimeout(() => els.toast.classList.remove("show"), 2200);
   }
 
-  function setOnline(online) {
+  function setOnline(online, label) {
     els.syncDot.classList.toggle("online", online);
-    els.syncDot.textContent = online ? "Sincronizado" : "Local";
+    els.syncDot.textContent = label || (online ? "Sincronizado" : "Local");
   }
 
   function normalizeDataset(data) {
@@ -134,10 +134,13 @@
           setOnline(true);
           return;
         }
+        if (res.status === 503) {
+          setOnline(false, "Sem banco (Local)");
+        }
       } catch (_) {}
     }
 
-    setOnline(false);
+    if (els.syncDot.textContent !== "Sem banco (Local)") setOnline(false);
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       try {
@@ -152,29 +155,35 @@
     }
   }
 
-  async function saveData(immediate = true) {
+  async function savePatch(type, id, patch, immediate = true) {
     if (!state.data) return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
     if (!location.protocol.startsWith("http")) return;
 
-    const doPost = async () => {
+    const doPatch = async () => {
       try {
         const res = await fetch("/api/data", {
-          method: "POST",
+          method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(state.data)
+          body: JSON.stringify({ type, id, patch })
         });
-        setOnline(res.ok);
+        if (res.ok) {
+          setOnline(true);
+        } else if (res.status === 503) {
+          setOnline(false, "Sem banco (Local)");
+        } else {
+          setOnline(false);
+        }
       } catch (_) {
         setOnline(false);
       }
     };
 
     if (immediate) {
-      await doPost();
+      await doPatch();
     } else {
       clearTimeout(state.saveDebounce);
-      state.saveDebounce = setTimeout(doPost, 400);
+      state.saveDebounce = setTimeout(doPatch, 400);
     }
   }
 
@@ -440,7 +449,11 @@
     s.trocasConcluidas = next ? s.total : 0;
     s.atualizadoEm = nowFormatted();
     renderAll();
-    saveData(true);
+    savePatch("sessoes", s.id, {
+      sessaoConcluida: s.sessaoConcluida,
+      trocasConcluidas: s.trocasConcluidas,
+      atualizadoEm: s.atualizadoEm
+    }, true);
   }
 
   function toggleInventario(id) {
@@ -449,7 +462,10 @@
     item.atualizacaoFeita = !isWin11Done(item);
     item.atualizadoEm = nowFormatted();
     renderAll();
-    saveData(true);
+    savePatch("inventario", item.id, {
+      atualizacaoFeita: item.atualizacaoFeita,
+      atualizadoEm: item.atualizadoEm
+    }, true);
   }
 
   function exportCsv() {
@@ -566,7 +582,10 @@
         if (!s) return;
         s.responsavel = target.value;
         s.atualizadoEm = nowFormatted();
-        saveData(false);
+        savePatch("sessoes", s.id, {
+          responsavel: s.responsavel,
+          atualizadoEm: s.atualizadoEm
+        }, false);
       }
     });
 
@@ -578,15 +597,16 @@
         if (!s) return;
         s.responsavel = els.modalAnalista.value;
         s.atualizadoEm = nowFormatted();
+        savePatch("sessoes", s.id, { responsavel: s.responsavel, atualizadoEm: s.atualizadoEm }, false);
       } else {
         const item = state.data.inventario.find((x) => x.id === id);
         if (!item) return;
         item.responsavel = els.modalAnalista.value;
         item.atualizadoEm = nowFormatted();
+        savePatch("inventario", item.id, { responsavel: item.responsavel, atualizadoEm: item.atualizadoEm }, false);
       }
       renderSessoes();
       renderInventario();
-      saveData(false);
     });
 
     els.modalObs.addEventListener("input", () => {
@@ -597,15 +617,16 @@
         if (!s) return;
         s.observacao = els.modalObs.value;
         s.atualizadoEm = nowFormatted();
+        savePatch("sessoes", s.id, { observacao: s.observacao, atualizadoEm: s.atualizadoEm }, false);
       } else {
         const item = state.data.inventario.find((x) => x.id === id);
         if (!item) return;
         item.observacao = els.modalObs.value;
         item.atualizadoEm = nowFormatted();
+        savePatch("inventario", item.id, { observacao: item.observacao, atualizadoEm: item.atualizadoEm }, false);
       }
       renderSessoes();
       renderInventario();
-      saveData(false);
     });
 
     els.modalClose.addEventListener("click", closeModal);

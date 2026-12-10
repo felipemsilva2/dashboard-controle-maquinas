@@ -91,6 +91,26 @@ try {
         continue
       }
 
+      if ($reqPath -eq "/api/data" -and $method -eq "PATCH") {
+        $bodyBytes = New-Object byte[] $contentLength
+        [Array]::Copy($allBytes, $headerEnd, $bodyBytes, 0, $contentLength)
+        $bodyText = [System.Text.Encoding]::UTF8.GetString($bodyBytes)
+        $reqObj = $bodyText | ConvertFrom-Json
+        $current = [System.IO.File]::ReadAllText($DataFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        $list = if ($reqObj.type -eq "sessoes") { $current.computadoresAntigos } else { $current.inventario }
+        $target = $list | Where-Object { $_.id -eq $reqObj.id } | Select-Object -First 1
+        if ($target) {
+          foreach ($prop in $reqObj.patch.PSObject.Properties) {
+            $target.$($prop.Name) = $prop.Value
+          }
+          $updatedJson = $current | ConvertTo-Json -Depth 6
+          [System.IO.File]::WriteAllText($DataFile, $updatedJson, (New-Object System.Text.UTF8Encoding $false))
+        }
+        $okBytes = [System.Text.Encoding]::UTF8.GetBytes('{"ok":true}')
+        Send-Response $stream 200 "OK" "application/json; charset=utf-8" $okBytes
+        continue
+      }
+
       if ($reqPath -eq "/api/data" -and $method -eq "POST") {
         $bodyBytes = New-Object byte[] $contentLength
         [Array]::Copy($allBytes, $headerEnd, $bodyBytes, 0, $contentLength)

@@ -1,0 +1,114 @@
+const fs = require("fs");
+const path = require("path");
+
+const REDIS_KEY = "tredf_maquinas_dashboard_v1";
+
+function getRedisConfig() {
+  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return null;
+  return { url: url.replace(/\/+$/, ""), token };
+}
+
+async function redisCommand(cfg, commandParts) {
+  const res = await fetch(cfg.url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${cfg.token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(commandParts)
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Redis HTTP ${res.status}: ${text}`);
+  }
+  const json = await res.json();
+  return json.result;
+}
+
+function loadSeedData() {
+  const seedPath = path.join(process.cwd(), "dados.json");
+  const raw = fs.readFileSync(seedPath, "utf8");
+  return JSON.parse(raw);
+}
+
+async function getOrInitData(cfg) {
+  const raw = await redisCommand(cfg, ["GET", REDIS_KEY]);
+  if (raw) {
+    return JSON.parse(raw);
+  }
+  const seed = loadSeedData();
+  await redisCommand(cfg, ["SET", REDIS_KEY, JSON.stringify(seed)]);
+  return seed;
+}
+
+module.exports = async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+
+  const cfg = getRedisConfig();
+  if (!cfg) {
+    return res.status(503).json({
+      error: "Banco não configurado na Vercel. Conecte o Upstash Redis (Storage) ao projeto."
+    });
+  }
+
+  try {
+    if (req.method === "GET") {
+      const data = await getOrInitData(cfg);
+      return res.status(200).json(data);
+    }
+
+    if (req.method === "PATCH") {
+      const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+      const { type, id, patch } = body || {};
+      if (!type || !id || !patch || typeof patch !== "object") {
+        return res.status(400).json({ error: "Payload inválido" });
+      }
+
+      const data = await getOrInitData(cfg);
+      const listKey = type === "sessoes" ? "computadoresAntigos" : "inventario";
+      const list = data[listKey];
+      if (!Array.isArray(list)) {
+        return res.status(400).json({ error: "Tipo inválido" });
+      }
+
+      const idx = list.findIndex((item) => item.id === id);
+      if (idx === -1) {
+        return res.status(404).json({ error: "Item não encontrado" });
+      }
+
+      const allowed = [
+        "trocasConcluidas",
+        "sessaoConcluida",
+        "atualizacaoConcluida",
+        "trocaFeita",
+        "atualizacaoFeita",
+        "responsavel",
+        "observacao",
+        "atualizadoEm"
+      ];
+      for (const key of allowed) {
+        if (Object.prototype.hasOwnProperty.call(patch, key)) {
+          list[idx][key] = patch[key];
+        }
+      }
+
+      await redisCommand(cfg, ["SET", REDIS_KEY, JSON.stringify(data)]);
+      return res.status(200).json({ ok: true, item: list[idx] });
+    }
+
+    if (req.method === "POST") {
+      const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+      if (!body || !Array.isArray(body.computadoresAntigos) || !Array.isArray(body.inventario)) {
+        return res.status(400).json({ error: "Estrutura inválida" });
+      }
+      await redisCommand(cfg, ["SET", REDIS_KEY, JSON.stringify(body)]);
+      return res.status(200).json({ ok: true });
+    }
+
+    return res.status(405).json({ error: "Método não permitido" });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Erro interno" });
+  }
+};
