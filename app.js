@@ -20,6 +20,7 @@
   ];
 
   const CHECK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+  const USER_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
 
   const state = {
     data: null,
@@ -28,6 +29,7 @@
     statusFilter: "all",
     search: "",
     modalTarget: null,
+    isEditingText: false,
     syncTimer: null,
     saveDebounce: null
   };
@@ -54,6 +56,7 @@
     modalSubtitle: document.getElementById("modalSubtitle"),
     modalBtnAction: document.getElementById("modalBtnAction"),
     modalActionLabel: document.getElementById("modalActionLabel"),
+    modalAnalista: document.getElementById("modalAnalista"),
     modalObs: document.getElementById("modalObs"),
     modalMeta: document.getElementById("modalMeta"),
     modalClose: document.getElementById("modalClose"),
@@ -179,7 +182,7 @@
     if (!location.protocol.startsWith("http")) return;
     clearInterval(state.syncTimer);
     state.syncTimer = setInterval(async () => {
-      if (state.modalTarget) return;
+      if (state.modalTarget || state.isEditingText) return;
       try {
         const res = await fetch("/api/data", { cache: "no-store" });
         if (res.ok) {
@@ -272,7 +275,7 @@
       if (state.statusFilter === "done" && !done) return false;
       if (state.statusFilter === "pending" && done) return false;
       if (q) {
-        const hay = `${s.andar} ${s.setor} ${formatModelsText(s)} ${s.observacao || ""}`.toLowerCase();
+        const hay = `${s.andar} ${s.setor} ${formatModelsText(s)} ${s.responsavel || ""} ${s.observacao || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -295,6 +298,18 @@
             </div>
 
             <div class="model-pills">${renderModelPills(s)}</div>
+
+            <div class="analyst-field">
+              ${USER_ICON}
+              <input
+                class="analyst-input"
+                type="text"
+                placeholder="Analista responsável..."
+                value="${escapeHtml(s.responsavel || "")}"
+                data-sess-analyst="${s.id}"
+                aria-label="Analista responsável por ${escapeHtml(s.setor)}"
+              />
+            </div>
 
             <div class="check-actions">
               <button class="check-btn ${done ? "checked" : ""}" data-sess-toggle="${s.id}" type="button">
@@ -376,6 +391,7 @@
       els.modalSubtitle.textContent = `${formatModelsText(s)} · Trocar Dell por Lenovo se não tiver 3 monitores`;
       els.modalActionLabel.textContent = "Troca de máquinas concluída";
       els.modalBtnAction.classList.toggle("active", done);
+      els.modalAnalista.value = s.responsavel || "";
       els.modalObs.value = s.observacao || "";
       els.modalMeta.textContent = s.atualizadoEm ? `Atualizado em ${s.atualizadoEm}` : "Pendente";
     } else {
@@ -388,6 +404,7 @@
       els.modalSubtitle.textContent = `${item.tipo} · Último inventário: ${item.ultimoInventario} (${item.diasSemAtualizar}d)`;
       els.modalActionLabel.textContent = "Atualizado para Windows 11";
       els.modalBtnAction.classList.toggle("active", done);
+      els.modalAnalista.value = item.responsavel || "";
       els.modalObs.value = item.observacao || "";
       els.modalMeta.textContent = item.atualizadoEm ? `Atualizado em ${item.atualizadoEm}` : "Pendente";
     }
@@ -439,7 +456,7 @@
     const sep = ";";
     const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = [
-      ["FRENTE", "ANDAR", "SETOR_OU_PC", "DETALHES", "CONCLUIDO", "OBSERVACAO", "DATA"].join(sep)
+      ["FRENTE", "ANDAR", "SETOR_OU_PC", "DETALHES", "CONCLUIDO", "ANALISTA", "OBSERVACAO", "DATA"].join(sep)
     ];
 
     for (const s of state.data.computadoresAntigos) {
@@ -449,6 +466,7 @@
         q(s.setor),
         q(formatModelsText(s)),
         q(isTrocaDone(s) ? "SIM" : "NAO"),
+        q(s.responsavel),
         q(s.observacao),
         q(s.atualizadoEm)
       ].join(sep));
@@ -461,6 +479,7 @@
         q(i.computador),
         q(i.tipo),
         q(isWin11Done(i) ? "SIM" : "NAO"),
+        q(i.responsavel),
         q(i.observacao),
         q(i.atualizadoEm)
       ].join(sep));
@@ -532,6 +551,42 @@
       if (!state.modalTarget) return;
       if (state.modalTarget.type === "sessoes") toggleSessao(state.modalTarget.id);
       else toggleInventario(state.modalTarget.id);
+    });
+
+    document.addEventListener("focusin", (e) => {
+      if (e.target.matches("[data-sess-analyst]")) state.isEditingText = true;
+    });
+    document.addEventListener("focusout", (e) => {
+      if (e.target.matches("[data-sess-analyst]")) state.isEditingText = false;
+    });
+    document.addEventListener("input", (e) => {
+      const target = e.target;
+      if (target.matches("[data-sess-analyst]")) {
+        const s = state.data.computadoresAntigos.find((x) => x.id === target.dataset.sessAnalyst);
+        if (!s) return;
+        s.responsavel = target.value;
+        s.atualizadoEm = nowFormatted();
+        saveData(false);
+      }
+    });
+
+    els.modalAnalista.addEventListener("input", () => {
+      if (!state.modalTarget) return;
+      const { type, id } = state.modalTarget;
+      if (type === "sessoes") {
+        const s = state.data.computadoresAntigos.find((x) => x.id === id);
+        if (!s) return;
+        s.responsavel = els.modalAnalista.value;
+        s.atualizadoEm = nowFormatted();
+      } else {
+        const item = state.data.inventario.find((x) => x.id === id);
+        if (!item) return;
+        item.responsavel = els.modalAnalista.value;
+        item.atualizadoEm = nowFormatted();
+      }
+      renderSessoes();
+      renderInventario();
+      saveData(false);
     });
 
     els.modalObs.addEventListener("input", () => {

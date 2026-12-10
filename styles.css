@@ -410,6 +410,44 @@ body {
   font-weight: 600;
 }
 
+.analyst-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.analyst-field:focus-within {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
+.analyst-field svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.analyst-input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.85rem;
+  color: var(--text);
+  outline: none;
+}
+
+.analyst-input::placeholder {
+  color: var(--text-secondary);
+}
+
 .status-dot {
   display: inline-flex;
   align-items: center;
@@ -671,18 +709,23 @@ body {
   color: var(--text);
 }
 
-.modal-field textarea {
+.modal-field textarea,
+.modal-field .modal-input {
   width: 100%;
   padding: 12px 14px;
   border: 1px solid var(--border-strong);
   border-radius: 12px;
   font-family: inherit;
   font-size: 0.92rem;
-  resize: vertical;
   outline: none;
 }
 
-.modal-field textarea:focus {
+.modal-field textarea {
+  resize: vertical;
+}
+
+.modal-field textarea:focus,
+.modal-field .modal-input:focus {
   border-color: var(--accent);
 }
 
