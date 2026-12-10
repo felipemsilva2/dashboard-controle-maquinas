@@ -25,6 +25,7 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.45;
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -194,7 +195,8 @@ body {
   background: #ebebee;
   padding: 3px;
   border-radius: 11px;
-  min-width: 300px;
+  min-width: 280px;
+  max-width: 100%;
 }
 
 .rule-banner {
@@ -213,13 +215,14 @@ body {
 .seg-btn {
   border: none;
   background: transparent;
-  height: 34px;
-  padding: 0 16px;
+  min-height: 36px;
+  padding: 6px 14px;
   border-radius: 8px;
   font-size: 0.875rem;
   font-weight: 500;
   color: var(--text-secondary);
   cursor: pointer;
+  white-space: nowrap;
   transition: color 0.15s, background 0.15s, box-shadow 0.15s;
 }
 
@@ -373,7 +376,7 @@ body {
 /* Cards Grid */
 .list-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -886,16 +889,51 @@ body {
 
 @media (max-width: 640px) {
   .topbar-inner {
-    padding: 12px 16px;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .brand {
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .brand h1 {
+    font-size: 1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .btn-outline {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 0.8rem;
+    flex-shrink: 0;
   }
 
   .container {
-    padding: 16px 16px 40px;
-    gap: 16px;
+    padding: 14px 14px 40px;
+    gap: 14px;
+  }
+
+  .summary-card {
+    padding: 16px;
+  }
+
+  .toolbar-top {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .segmented {
     width: 100%;
+    min-width: 0;
+  }
+
+  .seg-btn {
+    padding: 6px 8px;
+    font-size: 0.82rem;
   }
 
   .status-pills {
@@ -904,11 +942,33 @@ body {
 
   .pill-btn {
     flex: 1;
+    padding: 0 10px;
+  }
+
+  .search-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .btn-add {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .search-input,
+  .analyst-input,
+  .modal-field textarea,
+  .modal-field .modal-input {
+    font-size: 16px;
   }
 
   .list-grid {
     grid-template-columns: 1fr;
     gap: 12px;
+  }
+
+  .item-card {
+    padding: 16px;
   }
 
   .modal-backdrop {
@@ -918,8 +978,20 @@ body {
 
   .modal-sheet {
     max-width: 100%;
+    max-height: 92vh;
     border-radius: 22px 22px 0 0;
-    padding: 12px 20px 28px;
+    padding: 12px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .modal-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .modal-footer .btn-outline,
+  .modal-footer .btn-primary {
+    flex: 1;
+    justify-content: center;
+    height: 44px;
   }
 
   .modal-handle {
