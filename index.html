@@ -3,95 +3,148 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#ffffff" />
-  <title>Controle de Máquinas — TRE-DF</title>
+  <meta name="theme-color" content="#fafaf9" />
+  <title>SEAPU · Gestão de Estações — TRE-DF</title>
+  <link rel="icon" type="image/png" href="logo-tredf.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <h1>Controle de Máquinas</h1>
-        <span id="syncDot" class="sync-pill">Local</span>
+        <img src="logo-tredf.png" alt="TRE-DF" class="brand-logo" />
+        <div class="brand-text">
+          <span class="brand-name">SEAPU</span>
+          <span class="brand-sep" aria-hidden="true">/</span>
+          <span class="brand-product">Gestão de Estações</span>
+        </div>
       </div>
-      <button id="btnExportCsv" class="btn-outline" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="7 10 12 15 17 10" />
-          <line x1="12" y1="15" x2="12" y2="3" />
-        </svg>
-        Exportar
-      </button>
+
+      <nav class="tabs" role="tablist" aria-label="Frentes de trabalho">
+        <button class="seg-btn active" data-tab="sessoes" type="button" role="tab">Troca Dell</button>
+        <button class="seg-btn" data-tab="inventario" type="button" role="tab">Windows 11</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span id="syncDot" class="sync-pill">Local</span>
+        <button id="btnExportCsv" class="btn-ghost" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" />
+          </svg>
+          <span>Exportar</span>
+        </button>
+      </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- Resumo -->
-    <section class="summary-card" aria-label="Progresso">
-      <div class="summary-top">
-        <div>
-          <div id="summaryMain" class="summary-title">0 de 42 sessões concluídas</div>
-          <div id="summarySub" class="summary-sub">0 de 75 máquinas</div>
-        </div>
-        <div id="summaryPct" class="summary-pct">0%</div>
+    <!-- Cabeçalho da página -->
+    <section class="page-head">
+      <div class="page-head-text">
+        <h1 id="pageTitle" class="page-title">Troca de estações Dell</h1>
+        <p id="heroSubtitle" class="page-subtitle">Substituição por setor e andar</p>
       </div>
-      <div class="progress-track">
-        <div id="summaryBar" class="progress-fill"></div>
-      </div>
+      <button id="btnAddMachine" class="btn-primary" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        <span id="btnAddLabel">Nova máquina</span>
+      </button>
     </section>
 
-    <!-- Navegação e Filtros -->
-    <section class="toolbar">
-      <div class="toolbar-top">
-        <div class="segmented" role="tablist">
-          <button class="seg-btn active" data-tab="sessoes" type="button">Trocar Máquinas (Dell)</button>
-          <button class="seg-btn" data-tab="inventario" type="button">Atualizar Win 11</button>
+    <!-- Visão geral -->
+    <section class="overview" aria-label="Visão geral">
+      <div class="overview-main">
+        <div class="stat-strip">
+          <div class="stat stat-total">
+            <span id="kpiTotalLabel" class="stat-label">Setores</span>
+            <span id="kpiTotalValue" class="stat-value">0</span>
+            <span id="kpiTotalSub" class="stat-hint">mapeados</span>
+          </div>
+          <button type="button" class="stat" data-quick-status="pending">
+            <span class="stat-label"><i class="dot dot-pending"></i>Pendentes</span>
+            <span id="kpiPendingCount" class="stat-value">0</span>
+          </button>
+          <button type="button" class="stat" data-quick-status="in_progress">
+            <span class="stat-label"><i class="dot dot-progress"></i>Em andamento</span>
+            <span id="kpiProgressCount" class="stat-value">0</span>
+          </button>
+          <button type="button" class="stat" data-quick-status="done">
+            <span class="stat-label"><i class="dot dot-done"></i>Concluídos</span>
+            <span id="kpiDoneCount" class="stat-value">0</span>
+          </button>
+          <div class="stat">
+            <span class="stat-label"><i class="dot dot-scheduled"></i>Agendados</span>
+            <span id="kpiScheduledCount" class="stat-value">0</span>
+          </div>
         </div>
 
-        <div class="status-pills" role="group" aria-label="Filtrar por status">
-          <button class="pill-btn active" data-status="all" type="button">Todos</button>
-          <button class="pill-btn" data-status="pending" type="button">Pendentes</button>
-          <button class="pill-btn" data-status="done" type="button">Concluídos</button>
+        <div class="progress-block">
+          <div class="progress-meta">
+            <span id="kpiTotalDetail" class="progress-detail">—</span>
+            <span id="summaryPct" class="progress-pct">0%</span>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <div id="summaryBar" class="progress-seg seg-done"></div>
+            <div id="summaryBarProgress" class="progress-seg seg-progress"></div>
+          </div>
         </div>
       </div>
 
-      <div id="ruleBanner" class="rule-banner">
-        <strong>Regra de troca:</strong> Trocar máquinas <strong>Dell</strong> (colocar Lenovo apenas se não tiver 3 monitores).
-      </div>
-
-      <div class="search-row">
-        <div class="search-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          <input id="searchInput" class="search-input" type="search" placeholder="Buscar por setor, andar ou computador..." />
+      <aside class="overview-side">
+        <div class="side-head">
+          <span id="kpiChartTitle" class="side-title">Composição</span>
+          <span id="donutCenter" class="side-total">0</span>
         </div>
-        <button id="btnAddMachine" class="btn-add hidden" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          Nova máquina
-        </button>
-      </div>
-
-      <div id="floorChips" class="floor-chips" role="group" aria-label="Filtrar por andar"></div>
+        <div id="kpiChartLegend" class="composition"></div>
+      </aside>
     </section>
 
-    <!-- Aba 1: Troca de Máquinas (Dell / Antigas) -->
-    <section id="tabSessoes">
-      <div id="sessoesList" class="list-grid"></div>
-      <div id="sessoesEmpty" class="empty-state hidden">Nenhuma sessão encontrada para este filtro.</div>
-    </section>
+    <!-- Lista -->
+    <section class="list-panel" aria-label="Lista">
+      <div class="list-toolbar">
+        <div class="list-toolbar-left">
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+            </svg>
+            <input id="searchInput" class="search-input" type="search" placeholder="Buscar setor, andar, computador ou analista" />
+          </div>
+          <select id="floorSelect" class="select" aria-label="Filtrar por andar">
+            <option value="all">Todos os andares</option>
+          </select>
+        </div>
 
-    <!-- Aba 2: Atualização Windows 11 (Inventário) -->
-    <section id="tabInventario" class="hidden">
-      <div id="inventarioList" class="list-grid"></div>
-      <div id="inventarioEmpty" class="empty-state hidden">Nenhum computador encontrado para este filtro.</div>
+        <div class="filters" role="group" aria-label="Filtrar por status">
+          <button class="pill-btn active" data-status="all" type="button">Todos <span class="pill-count" data-count="all">0</span></button>
+          <button class="pill-btn" data-status="pending" type="button">Pendentes <span class="pill-count" data-count="pending">0</span></button>
+          <button class="pill-btn" data-status="in_progress" type="button">Em andamento <span class="pill-count" data-count="in_progress">0</span></button>
+          <button class="pill-btn" data-status="done" type="button">Concluídos <span class="pill-count" data-count="done">0</span></button>
+        </div>
+      </div>
+
+      <div class="list-caption">
+        <span id="listSectionTitle">Setores para troca</span>
+        <span id="listCountBadge" class="list-count">0</span>
+        <span id="ruleBanner" class="rule-note">Trocar Dell por Lenovo, exceto onde houver 3 monitores.</span>
+      </div>
+
+      <section id="tabSessoes">
+        <div id="sessoesList" class="section-groups"></div>
+        <div id="sessoesEmpty" class="empty-state hidden">Nenhum setor encontrado para este filtro.</div>
+      </section>
+
+      <section id="tabInventario" class="hidden">
+        <div id="inventarioList" class="section-groups"></div>
+        <div id="inventarioEmpty" class="empty-state hidden">Nenhum computador encontrado para este filtro.</div>
+      </section>
     </section>
   </main>
 
-  <!-- Modal Moderno -->
+  <!-- Modal de detalhes -->
   <div id="detailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-sheet">
       <div class="modal-handle" aria-hidden="true"></div>
@@ -101,30 +154,30 @@
           <h2 id="modalTitle" class="modal-title"></h2>
         </div>
         <button id="modalClose" class="icon-close" type="button" aria-label="Fechar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
       </div>
 
       <div class="modal-body">
         <p id="modalSubtitle" class="modal-subtitle"></p>
 
-        <div class="modal-toggles">
-          <button id="modalBtnAction" class="toggle-row" type="button">
-            <span id="modalActionLabel">Concluído</span>
-            <span class="ios-switch" aria-hidden="true"></span>
-          </button>
+        <div class="modal-field">
+          <label>Status</label>
+          <div id="modalStatusGroup" class="status-segmented" role="group" aria-label="Alterar status">
+            <button type="button" class="status-seg-btn" data-modal-status="pending">Pendente</button>
+            <button type="button" class="status-seg-btn" data-modal-status="in_progress">Em andamento</button>
+            <button type="button" class="status-seg-btn" data-modal-status="done">Concluído</button>
+          </div>
         </div>
 
         <div class="modal-field">
           <label for="modalAnalista">Analista responsável</label>
-          <input id="modalAnalista" class="modal-input" type="text" placeholder="Nome do analista..." />
+          <input id="modalAnalista" class="modal-input" type="text" placeholder="Nome do analista" />
         </div>
 
         <div class="modal-field">
           <div class="field-label-row">
-            <label for="modalAgendamento">Agendado para (opcional)</label>
+            <label for="modalAgendamento">Agendado para <span class="optional">opcional</span></label>
             <button id="modalClearSchedule" class="clear-link hidden" type="button">Limpar</button>
           </div>
           <input id="modalAgendamento" class="modal-input" type="datetime-local" />
@@ -132,72 +185,113 @@
 
         <div class="modal-field">
           <label for="modalObs">Observação</label>
-          <textarea id="modalObs" rows="3" placeholder="Ex: tem 3 monitores (não trocou por Lenovo), sala fechada..."></textarea>
+          <textarea id="modalObs" rows="3" placeholder="Ex.: tem 3 monitores, sala fechada…"></textarea>
         </div>
       </div>
 
       <div class="modal-footer">
         <span id="modalMeta" class="modal-meta"></span>
-        <button id="modalDoneBtn" class="btn-primary" type="button">Fechar</button>
+        <div class="modal-footer-actions">
+          <button id="modalCancelBtn" class="btn-ghost" type="button">Cancelar</button>
+          <button id="modalSaveBtn" class="btn-primary" type="button">Salvar</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- Modal Nova Máquina (Atualizar Win 11) -->
+  <!-- Modal nova máquina -->
   <div id="addModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
-    <form id="addMachineForm" class="modal-sheet">
+    <form id="addMachineForm" class="modal-sheet" novalidate>
       <div class="modal-handle" aria-hidden="true"></div>
       <div class="modal-header">
         <div>
-          <div class="eyebrow">Atualizar Win 11</div>
+          <div id="addModalEyebrow" class="eyebrow">Windows 11</div>
           <h2 id="addModalTitle" class="modal-title">Adicionar máquina</h2>
         </div>
         <button id="addModalClose" class="icon-close" type="button" aria-label="Fechar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
       </div>
 
       <div class="modal-body">
         <div class="modal-field">
-          <label for="addCompName">Nome do computador</label>
-          <input id="addCompName" class="modal-input" type="text" placeholder="Ex: SEDAS-010" required maxlength="60" />
-        </div>
-
-        <div class="modal-grid-2">
-          <div class="modal-field">
-            <label for="addAndar">Andar</label>
-            <input id="addAndar" class="modal-input" type="text" list="andaresDatalist" placeholder="Ex: 1 andar" required maxlength="40" />
-            <datalist id="andaresDatalist"></datalist>
-          </div>
-
-          <div class="modal-field">
-            <label for="addTipo">Tipo</label>
-            <select id="addTipo" class="modal-input">
-              <option value="Desktop">Desktop</option>
-              <option value="Notebook">Notebook</option>
-              <option value="Desktop virtual">Desktop virtual</option>
-            </select>
+          <label>Seção</label>
+          <div id="addSectionModeGroup" class="status-segmented cols-2" role="group" aria-label="Modo da seção">
+            <button type="button" class="status-seg-btn active" data-section-mode="existing">Seção existente</button>
+            <button type="button" class="status-seg-btn" data-section-mode="new">Nova seção</button>
           </div>
         </div>
 
-        <div class="modal-toggles">
-          <button id="addBtnWin11" class="toggle-row" type="button">
-            <span>Já atualizado para Windows 11</span>
-            <span class="ios-switch" aria-hidden="true"></span>
-          </button>
+        <div id="addExistingSectionWrap" class="modal-field">
+          <label for="addExistingSectionSelect">Escolha a seção</label>
+          <select id="addExistingSectionSelect" class="modal-input"></select>
+        </div>
+
+        <div id="addNewSectionFields" class="hidden">
+          <div class="modal-grid-2">
+            <div class="modal-field">
+              <label for="addNewSectionName">Nome da nova seção</label>
+              <input id="addNewSectionName" class="modal-input" type="text" placeholder="Ex.: SEINF" maxlength="80" />
+            </div>
+            <div class="modal-field">
+              <label for="addNewSectionFloor">Andar</label>
+              <input id="addNewSectionFloor" class="modal-input" type="text" list="andaresDatalist" placeholder="Ex.: 2 andar" maxlength="40" />
+            </div>
+          </div>
+        </div>
+
+        <div id="addSessoesFields" class="hidden">
+          <div class="modal-field">
+            <label>Máquinas para adicionar na seção</label>
+            <div class="modal-grid-4">
+              <div class="qty-field"><span>Dell 7010</span><input id="addDell7010" class="modal-input" type="number" min="0" max="99" value="1" /></div>
+              <div class="qty-field"><span>Dell 7040</span><input id="addDell7040" class="modal-input" type="number" min="0" max="99" value="0" /></div>
+              <div class="qty-field"><span>Dell 7050</span><input id="addDell7050" class="modal-input" type="number" min="0" max="99" value="0" /></div>
+              <div class="qty-field"><span>HP</span><input id="addHp" class="modal-input" type="number" min="0" max="99" value="0" /></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="addInventarioFields">
+          <div class="modal-grid-2">
+            <div class="modal-field">
+              <label for="addCompName">Nome do computador</label>
+              <input id="addCompName" class="modal-input" type="text" placeholder="Ex.: SEDAS-010" maxlength="60" />
+            </div>
+            <div class="modal-field">
+              <label for="addTipo">Tipo</label>
+              <select id="addTipo" class="modal-input">
+                <option value="Desktop">Desktop</option>
+                <option value="Notebook">Notebook</option>
+                <option value="Desktop virtual">Desktop virtual</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <datalist id="andaresDatalist"></datalist>
+
+        <div class="modal-field">
+          <label>Status inicial</label>
+          <div id="addStatusGroup" class="status-segmented" role="group" aria-label="Status inicial">
+            <button type="button" class="status-seg-btn active" data-add-status="pending">Pendente</button>
+            <button type="button" class="status-seg-btn" data-add-status="in_progress">Em andamento</button>
+            <button type="button" class="status-seg-btn" data-add-status="done">Concluído</button>
+          </div>
         </div>
 
         <div class="modal-field">
-          <label for="addObs">Observação (opcional)</label>
-          <input id="addObs" class="modal-input" type="text" placeholder="Ex: máquina nova instalada no setor..." maxlength="150" />
+          <label for="addObs">Observação <span class="optional">opcional</span></label>
+          <input id="addObs" class="modal-input" type="text" placeholder="Ex.: máquina nova instalada no setor" maxlength="150" />
         </div>
       </div>
 
       <div class="modal-footer">
-        <button id="addCancelBtn" class="btn-outline" type="button">Cancelar</button>
-        <button class="btn-primary" type="submit">Adicionar</button>
+        <span></span>
+        <div class="modal-footer-actions">
+          <button id="addCancelBtn" class="btn-ghost" type="button">Cancelar</button>
+          <button class="btn-primary" type="submit">Adicionar</button>
+        </div>
       </div>
     </form>
   </div>

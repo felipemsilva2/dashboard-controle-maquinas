@@ -65,23 +65,63 @@ module.exports = async function handler(req, res) {
 
       if (action === "add" && type === "inventario" && item && item.computador) {
         const data = await getOrInitData(cfg);
+        const status = ["pending", "in_progress", "done"].includes(item.status)
+          ? item.status
+          : item.atualizacaoFeita
+          ? "done"
+          : "pending";
         const newItem = {
           id: String(item.id || `inv-${Date.now()}`),
           andar: String(item.andar || "Sem andar definido").trim(),
           computador: String(item.computador).trim(),
-          setorInferido: String(item.computador).trim().split(/[-_]/)[0].toUpperCase(),
+          setorInferido: String(item.setorInferido || String(item.computador).trim().split(/[-_]/)[0]).trim().toUpperCase(),
           tipo: String(item.tipo || "Desktop").trim(),
           so: "Microsoft Windows 10 Professional Edition, 64-bit",
-          ultimoInventario: String(item.atualizadoEm || ""),
+          ultimoInventario: String(item.ultimoInventario || item.atualizadoEm || ""),
           diasSemAtualizar: 0,
           trocaFeita: false,
-          atualizacaoFeita: Boolean(item.atualizacaoFeita),
+          status,
+          atualizacaoFeita: status === "done",
           observacao: String(item.observacao || ""),
           agendadoPara: String(item.agendadoPara || ""),
           atualizadoEm: String(item.atualizadoEm || ""),
           responsavel: String(item.responsavel || "")
         };
         data.inventario.unshift(newItem);
+        await redisCommand(cfg, ["SET", REDIS_KEY, JSON.stringify(data)]);
+        return res.status(200).json({ ok: true, item: newItem });
+      }
+
+      if (action === "add" && type === "sessoes" && item && item.setor) {
+        const data = await getOrInitData(cfg);
+        const dell7010 = Math.max(0, Number(item.dell7010) || 0);
+        const dell7040 = Math.max(0, Number(item.dell7040) || 0);
+        const dell7050 = Math.max(0, Number(item.dell7050) || 0);
+        const hp = Math.max(0, Number(item.hp) || 0);
+        const total = Math.max(1, dell7010 + dell7040 + dell7050 + hp);
+        const status = ["pending", "in_progress", "done"].includes(item.status)
+          ? item.status
+          : item.sessaoConcluida
+          ? "done"
+          : "pending";
+        const newItem = {
+          id: String(item.id || `sess-${Date.now()}`),
+          andar: String(item.andar || "Sem andar definido").trim(),
+          setor: String(item.setor).trim(),
+          dell7010,
+          dell7040,
+          dell7050,
+          hp,
+          total,
+          status,
+          sessaoConcluida: status === "done",
+          trocasConcluidas: status === "done" ? total : 0,
+          observacao: String(item.observacao || ""),
+          agendadoPara: String(item.agendadoPara || ""),
+          atualizadoEm: String(item.atualizadoEm || ""),
+          responsavel: String(item.responsavel || "")
+        };
+        data.computadoresAntigos.unshift(newItem);
         await redisCommand(cfg, ["SET", REDIS_KEY, JSON.stringify(data)]);
         return res.status(200).json({ ok: true, item: newItem });
       }
@@ -103,6 +143,8 @@ module.exports = async function handler(req, res) {
       }
 
       const allowed = [
+        "status",
+        "maquinas",
         "trocasConcluidas",
         "sessaoConcluida",
         "atualizacaoConcluida",

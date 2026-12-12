@@ -11,6 +11,7 @@ $MimeTypes = @{
   ".css"  = "text/css; charset=utf-8"
   ".js"   = "application/javascript; charset=utf-8"
   ".json" = "application/json; charset=utf-8"
+  ".png"  = "image/png"
 }
 
 function Send-Response($Stream, [int]$StatusCode, [string]$StatusText, [string]$ContentType, [byte[]]$Body) {
@@ -97,9 +98,13 @@ try {
         $bodyText = [System.Text.Encoding]::UTF8.GetString($bodyBytes)
         $reqObj = $bodyText | ConvertFrom-Json
         $current = [System.IO.File]::ReadAllText($DataFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-        if ($reqObj.action -eq "add" -and $reqObj.type -eq "inventario" -and $reqObj.item) {
+        if ($reqObj.action -eq "add" -and $reqObj.item) {
           $newItem = $reqObj.item
-          $current.inventario = @($newItem) + @($current.inventario)
+          if ($reqObj.type -eq "sessoes") {
+            $current.computadoresAntigos = @($newItem) + @($current.computadoresAntigos)
+          } else {
+            $current.inventario = @($newItem) + @($current.inventario)
+          }
           $updatedJson = $current | ConvertTo-Json -Depth 6
           [System.IO.File]::WriteAllText($DataFile, $updatedJson, (New-Object System.Text.UTF8Encoding $false))
         } else {
